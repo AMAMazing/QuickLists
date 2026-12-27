@@ -1,0 +1,1026 @@
+:host {
+  all: initial;
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  font-family: "Roboto", "YouTube Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #f1f1f1;
+  -webkit-font-smoothing: antialiased;
+  color-scheme: dark;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button, input {
+  font-family: inherit;
+}
+
+.ql-shell {
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 28px 36px 80px;
+  min-height: calc(100vh - 56px);
+}
+
+.ql-section {
+  margin-bottom: 38px;
+}
+
+.ql-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.ql-heading-group {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ql-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: #f1f1f1;
+}
+
+.ql-count {
+  font-size: 12px;
+  font-weight: 500;
+  color: #8a8a8a;
+  white-space: nowrap;
+}
+
+.ql-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ql-inbox-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ql-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e5e5e5;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.ql-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.ql-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ql-btn--primary {
+  background: #f1f1f1;
+  color: #0f0f0f;
+  border-color: transparent;
+}
+
+.ql-btn--primary:hover:not(:disabled) {
+  background: #ffffff;
+  color: #0f0f0f;
+  border-color: transparent;
+}
+
+.ql-btn--icon {
+  width: 32px;
+  padding: 0;
+}
+
+.ql-btn svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.ql-spinning svg {
+  animation: ql-spin 0.8s linear infinite;
+}
+
+@keyframes ql-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Favorite Playlists Compact Grid */
+.ql-launcher-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(205px, 1fr));
+  gap: 10px;
+}
+
+.ql-playlist-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px 9px 9px;
+  border-radius: 12px;
+  background: #171717;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.ql-playlist-card:hover {
+  background: #202020;
+  border-color: rgba(255, 255, 255, 0.15);
+  transform: translateY(-1px);
+}
+
+.ql-pl-thumb {
+  width: 58px;
+  height: 36px;
+  border-radius: 7px;
+  background: #252525;
+  overflow: hidden;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #888888;
+}
+
+.ql-pl-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ql-pl-thumb svg {
+  width: 18px;
+  height: 18px;
+}
+
+.ql-pl-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.ql-pl-name {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #f1f1f1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.3;
+}
+
+.ql-pl-meta {
+  font-size: 11.5px;
+  color: #8e8e8e;
+  margin-top: 2px;
+  line-height: 1.2;
+}
+
+.ql-pl-arrow {
+  width: 14px;
+  height: 14px;
+  color: #666666;
+  flex-shrink: 0;
+  opacity: 0;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.ql-playlist-card:hover .ql-pl-arrow {
+  opacity: 1;
+  transform: translateX(2px);
+}
+
+/* Segmented Filter Pills & Content Toggles */
+.ql-filters {
+  display: inline-flex;
+  align-items: center;
+  background: #171717;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.ql-filter-btn {
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: #9e9e9e;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.ql-filter-btn:hover {
+  color: #e5e5e5;
+}
+
+.ql-filter-btn--active {
+  background: #2b2b2b;
+  color: #f1f1f1;
+}
+
+.ql-toggles {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ql-toggle-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: #171717;
+  color: #9e9e9e;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.ql-toggle-pill:hover {
+  background: #212121;
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #e5e5e5;
+}
+
+.ql-toggle-pill svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+.ql-toggle-pill--active {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #f5f5f5;
+}
+
+.ql-toggle-pill--active:hover {
+  background: rgba(255, 255, 255, 0.17);
+  border-color: rgba(255, 255, 255, 0.36);
+}
+
+/* Notification Video Sorter List */
+.ql-video-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ql-video-row {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  gap: 18px;
+  padding: 14px;
+  border-radius: 14px;
+  background: #161616;
+  border: 1px solid rgba(255, 255, 255, 0.065);
+  transition: background 0.16s ease, border-color 0.16s ease;
+  align-items: start;
+}
+
+.ql-video-row:hover {
+  background: #1b1b1b;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.ql-video-row--saved {
+  border-color: rgba(62, 166, 255, 0.18);
+}
+
+.ql-video-row--just-added {
+  border-color: rgba(52, 211, 153, 0.32);
+}
+
+.ql-video-thumb-wrap {
+  position: relative;
+  display: block;
+  width: 168px;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #242424;
+  flex-shrink: 0;
+}
+
+.ql-video-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.2s ease;
+}
+
+.ql-video-thumb-wrap:hover .ql-video-thumb {
+  transform: scale(1.03);
+}
+
+.ql-unread-dot {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #3ea6ff;
+  box-shadow: 0 0 0 2px rgba(15, 15, 15, 0.85);
+}
+
+.ql-short-badge,
+.ql-live-badge {
+  position: absolute;
+  bottom: 6px;
+  right: 6px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ql-short-badge {
+  background: rgba(15, 15, 15, 0.84);
+  color: #f1f1f1;
+}
+
+.ql-live-badge {
+  background: rgba(220, 38, 38, 0.9);
+  color: #ffffff;
+}
+
+.ql-video-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ql-video-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ql-video-title {
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: #f1f1f1;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  transition: color 0.14s ease;
+}
+
+.ql-video-title:hover {
+  color: #ffffff;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ql-video-top-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ql-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.ql-status-badge--saved {
+  background: rgba(62, 166, 255, 0.13);
+  color: #8ccaff;
+}
+
+.ql-status-badge--just-added {
+  background: rgba(52, 211, 153, 0.17);
+  color: #7ee8b7;
+}
+
+.ql-dismiss-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: #717171;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+
+.ql-video-row:hover .ql-dismiss-btn,
+.ql-dismiss-btn:focus-visible {
+  opacity: 1;
+}
+
+.ql-dismiss-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #f1f1f1;
+}
+
+.ql-video-meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: #9b9b9b;
+  line-height: 1.2;
+  flex-wrap: wrap;
+}
+
+.ql-channel-avatar {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #2a2a2a;
+  flex-shrink: 0;
+}
+
+.ql-meta-sep {
+  color: #5a5a5a;
+}
+
+/* One-Click Playlist Chips */
+.ql-chip-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+.ql-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  max-width: 210px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.045);
+  color: #d4d4d4;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.12s ease;
+}
+
+.ql-chip:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+.ql-chip:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.ql-chip svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  opacity: 0.78;
+}
+
+.ql-chip-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ql-chip--in {
+  background: rgba(62, 166, 255, 0.14);
+  border-color: rgba(62, 166, 255, 0.36);
+  color: #93ceff;
+}
+
+.ql-chip--in:hover:not(:disabled) {
+  background: rgba(62, 166, 255, 0.22);
+  border-color: rgba(62, 166, 255, 0.52);
+  color: #c2e3ff;
+}
+
+.ql-chip--in svg,
+.ql-chip--just-added svg {
+  opacity: 1;
+}
+
+.ql-chip--just-added {
+  background: rgba(52, 211, 153, 0.18);
+  border-color: rgba(52, 211, 153, 0.52);
+  color: #86efac;
+  animation: ql-pop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ql-chip--just-added:hover:not(:disabled) {
+  background: rgba(52, 211, 153, 0.26);
+  border-color: rgba(52, 211, 153, 0.68);
+  color: #bbf7d0;
+}
+
+.ql-chip--busy {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+@keyframes ql-pop {
+  0% { transform: scale(0.94); }
+  55% { transform: scale(1.04); }
+  100% { transform: scale(1); }
+}
+
+/* Empty, Loading & Error States */
+.ql-empty-card {
+  padding: 28px 24px;
+  border-radius: 14px;
+  background: #161616;
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  text-align: center;
+  color: #a3a3a3;
+}
+
+.ql-empty-title {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 500;
+  color: #e5e5e5;
+}
+
+.ql-empty-desc {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: #8f8f8f;
+  line-height: 1.5;
+}
+
+.ql-load-more-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 18px;
+}
+
+.ql-skeleton {
+  background: linear-gradient(90deg, #181818 25%, #222222 50%, #181818 75%);
+  background-size: 200% 100%;
+  animation: ql-shimmer 1.4s ease-in-out infinite;
+  border-radius: 12px;
+}
+
+@keyframes ql-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.ql-skeleton-pl {
+  height: 54px;
+}
+
+.ql-skeleton-vid {
+  height: 120px;
+}
+
+/* Favorites Picker Modal */
+.ql-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.68);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  z-index: 9999;
+}
+
+.ql-modal {
+  width: 100%;
+  max-width: 520px;
+  max-height: min(640px, calc(100vh - 48px));
+  background: #181818;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+}
+
+.ql-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ql-modal-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: #f1f1f1;
+}
+
+.ql-modal-sub {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: #8f8f8f;
+}
+
+.ql-modal-search-wrap {
+  padding: 12px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.ql-modal-search {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #111111;
+  color: #f1f1f1;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.ql-modal-search:focus {
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.ql-modal-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ql-modal-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.ql-modal-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.ql-modal-item--checked {
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.ql-check {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.ql-modal-item--checked .ql-check {
+  background: #f1f1f1;
+  border-color: #f1f1f1;
+  color: #0f0f0f;
+}
+
+.ql-check svg {
+  width: 12px;
+  height: 12px;
+}
+
+.ql-modal-item-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 13.5px;
+  color: #ededed;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ql-modal-item-meta {
+  font-size: 11.5px;
+  color: #7c7c7c;
+  flex-shrink: 0;
+}
+
+.ql-order-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ql-order-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: #8f8f8f;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ql-order-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+  color: #f1f1f1;
+}
+
+.ql-order-btn:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+.ql-modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: #141414;
+}
+
+.ql-modal-count {
+  font-size: 12.5px;
+  color: #9b9b9b;
+}
+
+/* Subtle Toast */
+.ql-toast {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: #242424;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #f1f1f1;
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  z-index: 10000;
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.ql-toast--visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.ql-toast--error {
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+}
+
+/* Touch & Phone Responsive Polish */
+@media (hover: none) {
+  .ql-dismiss-btn {
+    opacity: 0.72;
+  }
+}
+
+@media (max-width: 720px) {
+  .ql-shell {
+    padding: 16px 12px 72px;
+  }
+
+  .ql-section {
+    margin-bottom: 26px;
+  }
+
+  .ql-section-head {
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .ql-title {
+    font-size: 16.5px;
+  }
+
+  .ql-launcher-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .ql-playlist-card {
+    padding: 8px 9px 8px 8px;
+    gap: 9px;
+    border-radius: 11px;
+  }
+
+  .ql-pl-thumb {
+    width: 44px;
+    height: 30px;
+    border-radius: 6px;
+  }
+
+  .ql-pl-name {
+    font-size: 12.5px;
+  }
+
+  .ql-pl-meta {
+    font-size: 11px;
+  }
+
+  .ql-pl-arrow {
+    display: none;
+  }
+
+  .ql-inbox-controls {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .ql-filters {
+    display: flex;
+    width: 100%;
+  }
+
+  .ql-filter-btn {
+    flex: 1;
+    height: 30px;
+    padding: 0 8px;
+    font-size: 12px;
+    text-align: center;
+  }
+
+  .ql-toggles {
+    display: flex;
+    width: 100%;
+    gap: 6px;
+  }
+
+  .ql-toggle-pill {
+    flex: 1;
+    justify-content: center;
+    height: 32px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  .ql-video-list {
+    gap: 12px;
+  }
+
+  .ql-video-row {
+    grid-template-columns: 1fr;
+    gap: 0;
+    padding: 0;
+    overflow: hidden;
+    border-radius: 14px;
+  }
+
+  .ql-video-thumb-wrap {
+    width: 100%;
+    max-width: none;
+    border-radius: 0;
+  }
+
+  .ql-video-body {
+    padding: 12px 13px 14px;
+    gap: 9px;
+  }
+
+  .ql-video-title {
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .ql-video-meta {
+    font-size: 12.5px;
+  }
+
+  .ql-dismiss-btn {
+    opacity: 0.72;
+    width: 28px;
+    height: 28px;
+  }
+
+  .ql-chip-grid {
+    gap: 7px;
+    padding-top: 3px;
+  }
+
+  .ql-chip {
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 9px;
+    font-size: 12.5px;
+    max-width: 100%;
+  }
+
+  .ql-modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .ql-modal {
+    max-width: 100%;
+    max-height: 85vh;
+    border-radius: 18px 18px 0 0;
+    border-bottom: none;
+  }
+
+  .ql-modal-item {
+    padding: 11px 12px;
+  }
+
+  .ql-order-btn {
+    width: 32px;
+    height: 32px;
+  }
+
+  .ql-toast {
+    left: 14px;
+    right: 14px;
+    bottom: 16px;
+    text-align: center;
+  }
+}
+
+@media (max-width: 340px) {
+  .ql-launcher-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "manifest_version": 3,
+  "name": "QuickLists for YouTube",
+  "version": "1.1.0",
+  "description": "Turn your empty YouTube home screen into a calm favorite playlists launcher and one-click notification video sorter.",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://www.youtube.com/*"
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "QuickLists for YouTube",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": ["src/bridge-parsers.js", "src/bridge.js"],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "css": ["src/page.css"],
+      "js": ["src/api.js", "src/content-render.js", "src/content.js"],
+      "run_at": "document_start"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["src/styles.css", "icons/*"],
+      "matches": ["https://www.youtube.com/*"]
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+html.ql-home-active #frosted-glass,
+html.ql-home-active div#frosted-glass {
+  display: none !important;
+  visibility: hidden !important;
+  height: 0 !important;
+  pointer-events: none !important;
+}
+
+html.ql-home-active ytd-masthead #background.ytd-masthead {
+  background-color: var(--yt-spec-base-background) !important;
+  opacity: 1 !important;
+}
