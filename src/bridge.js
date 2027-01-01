@@ -1,6 +1,7 @@
 (() => {
   if (window.__QUICKLISTS_BRIDGE_INSTALLED__) return;
   const P = window.__QUICKLISTS_PARSERS__;
+  const Bell = window.__QUICKLISTS_BELL__;
   if (!P) return;
   window.__QUICKLISTS_BRIDGE_INSTALLED__ = true;
 
@@ -8,7 +9,12 @@
   const ORIGIN = 'https://www.youtube.com';
   const nativeFetch = window.fetch.bind(window);
   let lastCapturedNotifData = null;
+  let lastFreshNotifAt = 0;
   let prefetchState = { playlists: null, notifications: null, ts: 0 };
+
+  function isHomePath(pathname = window.location.pathname) {
+    return pathname === '/' || pathname === '';
+  }
 
   function getCookie(name) {
     const parts = document.cookie ? document.cookie.split('; ') : [];
@@ -55,7 +61,7 @@
     return tokens.join(' ');
   }
 
-  async function waitForYtcfg(timeoutMs = 8000) {
+  async function waitForYtcfg(timeoutMs = 6000) {
     const start = Date.now();
     let partialCfg = null;
     while (Date.now() - start < timeoutMs) {
@@ -66,16 +72,16 @@
           cfg.get('LOGGED_IN') !== undefined ||
           cfg.get('SESSION_INDEX') !== undefined ||
           cfg.get('DELEGATED_SESSION_ID') !== undefined;
-        if (hasSessionInfo || Date.now() - start > 1500) {
+        if (hasSessionInfo || Date.now() - start > 350) {
           return cfg;
         }
       }
-      await new Promise((r) => setTimeout(r, 25));
+      await new Promise((r) => setTimeout(r, 10));
     }
     return partialCfg || window.ytcfg || null;
   }
 
-  async function innertubeFetch(endpoint, payload = {}) {
+  async function innertubeFetch(endpoint, payload = {}, timeoutMs = 12000) {
     const cfg = await waitForYtcfg();
     if (!cfg || typeof cfg.get !== 'function') {
       const err = new Error('YouTube configuration is not ready yet.');
@@ -121,12 +127,21 @@
     const body = Object.assign({ context: baseContext }, payload);
     const url = `${ORIGIN}/youtubei/v1/${endpoint}?key=${encodeURIComponent(apiKey)}&prettyPrint=false`;
 
-    const res = await nativeFetch(url, {
-      method: 'POST',
-      credentials: 'include',
-      headers,
-      body: JSON.stringify(body)
-    });
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const abortTimer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+
+    let res;
+    try {
+      res = await nativeFetch(url, {
+        method: 'POST',
+        credentials: 'include',
+        headers,
+        body: JSON.stringify(body),
+        signal: controller ? controller.signal : undefined
+      });
+    } finally {
+      if (abortTimer) clearTimeout(abortTimer);
+    }
 
     if (!res.ok) {
       const err = new Error(`YouTube API returned HTTP ${res.status}`);
@@ -241,85 +256,69 @@
 
   async function fetchContinuationPage(cont) {
     if (cont.endpoint === 'browse') {
-      return innertubeFetch('browse', { continuation: cont.token });
+      return innertubeFetch('browse', { continuation: cont.token }, 7000);
     }
     try {
-      const data = await innertubeFetch('notification/get_notification_menu', { ctoken: cont.token });
+      const data = await innertubeFetch('notification/get_notification_menu', { ctoken: cont.token }, 7000);
       if (P.extractNotificationsFromData(data, new Set()).length > 0 || P.extractNextContinuation(data)) {
         return data;
       }
-      return await innertubeFetch('notification/get_notification_menu', { continuation: cont.token });
+      return await innertubeFetch('notification/get_notification_menu', { continuation: cont.token }, 7000);
     } catch (_) {
-      return innertubeFetch('notification/get_notification_menu', { continuation: cont.token });
+      return innertubeFetch('notification/get_notification_menu', { continuation: cont.token }, 7000);
     }
   }
 
-  function pushNotificationsToIsolated(notifications, nextCtoken) {
+  function pushNotificationsToIsolated(notifications, nextCtoken, mode = 'prepend') {
     window.postMessage(
       {
         channel: CHANNEL,
         direction: 'TO_ISOLATED',
         event: 'NOTIFICATIONS_PUSH',
-        data: { notifications, nextCtoken }
+        data: { notifications, nextCtoken, mode }
       },
       '*'
     );
   }
 
-  async function fetchNotificationsFirstPage() {
+  async function fetchNotificationsDirect() {
     const notifications = [];
     const seenVideoIds = new Set();
 
     const primaryPayload = getInitialNotifPayload();
-    const firstData = await innertubeFetch('notification/get_notification_menu', primaryPayload);
+    const firstData = await innertubeFetch('notification/get_notification_menu', primaryPayload, 6000);
     notifications.push(...P.extractNotificationsFromData(firstData, seenVideoIds));
     let nextCont = P.extractNextContinuation(firstData);
 
-    // Follow up to 2 continuation hops if initial response is a wrapper with 0 items
-    let hops = 0;
-    while (notifications.length === 0 && nextCont && nextCont.token && hops < 2) {
-      hops++;
+    // Follow 1 continuation hop if initial response is a wrapper with 0 items
+    if (notifications.length === 0 && nextCont && nextCont.token) {
       try {
         const pageData = await fetchContinuationPage(nextCont);
         notifications.push(...P.extractNotificationsFromData(pageData, seenVideoIds));
         nextCont = P.extractNextContinuation(pageData);
-      } catch (_) {
-        break;
-      }
+      } catch (_) {}
     }
 
-    // If a specific bell payload yielded 0 items, try the default INBOX request type
     const isDefaultInboxPayload =
       Object.keys(primaryPayload).length === 1 &&
       primaryPayload.notificationsMenuRequestType === 'NOTIFICATIONS_MENU_REQUEST_TYPE_INBOX';
 
     if (notifications.length === 0 && !isDefaultInboxPayload) {
       try {
-        const fallbackData = await innertubeFetch('notification/get_notification_menu', {
-          notificationsMenuRequestType: 'NOTIFICATIONS_MENU_REQUEST_TYPE_INBOX'
-        });
+        const fallbackData = await innertubeFetch(
+          'notification/get_notification_menu',
+          { notificationsMenuRequestType: 'NOTIFICATIONS_MENU_REQUEST_TYPE_INBOX' },
+          6000
+        );
         notifications.push(...P.extractNotificationsFromData(fallbackData, seenVideoIds));
-        const fallbackCont = P.extractNextContinuation(fallbackData);
-        if (notifications.length === 0 && fallbackCont && fallbackCont.token) {
-          const hopData = await fetchContinuationPage(fallbackCont);
-          notifications.push(...P.extractNotificationsFromData(hopData, seenVideoIds));
-          nextCont = P.extractNextContinuation(hopData) || nextCont;
-        } else if (fallbackCont) {
-          nextCont = fallbackCont;
-        }
+        nextCont = P.extractNextContinuation(fallbackData) || nextCont;
       } catch (_) {}
     }
 
-    if (notifications.length === 0 && lastCapturedNotifData) {
-      notifications.push(...P.extractNotificationsFromData(lastCapturedNotifData, seenVideoIds));
-      if (!nextCont) nextCont = P.extractNextContinuation(lastCapturedNotifData);
+    if (notifications.length > 0) {
+      lastFreshNotifAt = Date.now();
     }
 
-    if (notifications.length === 0) {
-      notifications.push(...P.extractNotificationsFromDom(seenVideoIds));
-    }
-
-    // If page 1 had a small batch, stream page 2 in the background without blocking first paint
     if (notifications.length > 0 && notifications.length < 15 && nextCont && nextCont.token) {
       const bgCont = nextCont;
       setTimeout(() => {
@@ -328,7 +327,7 @@
             const extra = P.extractNotificationsFromData(bgData, seenVideoIds);
             const afterBg = P.extractNextContinuation(bgData);
             if (extra.length > 0 || afterBg) {
-              pushNotificationsToIsolated(extra, afterBg?.token || null);
+              pushNotificationsToIsolated(extra, afterBg?.token || null, 'append');
             }
           })
           .catch(() => {});
@@ -339,6 +338,93 @@
       notifications,
       nextCtoken: nextCont?.token || null
     };
+  }
+
+  async function fetchNotificationsFirstPage({ allowBellFallback = true, forceBell = false } = {}) {
+    if (!allowBellFallback || !Bell) {
+      return fetchNotificationsDirect();
+    }
+
+    let directErr = null;
+    let settled = false;
+    let raceTimer = null;
+
+    return new Promise((resolve, reject) => {
+      const finish = (res) => {
+        if (settled) return;
+        settled = true;
+        if (raceTimer) clearTimeout(raceTimer);
+        resolve(res);
+      };
+
+      const startBellSync = (waitMs) => {
+        Bell.triggerSilentBellSync({ force: forceBell, waitMs })
+          .then((bellRes) => {
+            if (bellRes && Array.isArray(bellRes.notifications) && bellRes.notifications.length > 0) {
+              lastFreshNotifAt = Date.now();
+              finish(bellRes);
+            }
+          })
+          .catch(() => {});
+      };
+
+      const directPromise = fetchNotificationsDirect()
+        .then((res) => {
+          if (res && res.notifications.length > 0) {
+            finish(res);
+            return res;
+          }
+          return null;
+        })
+        .catch((err) => {
+          directErr = err;
+          if (err?.code === 'NOT_LOGGED_IN') {
+            if (!settled) {
+              settled = true;
+              if (raceTimer) clearTimeout(raceTimer);
+              reject(err);
+            }
+          }
+          return null;
+        });
+
+      // If bell is already hydrated and direct fetch takes >250ms, race with silent bell press
+      if (Bell.getHydratedBellButton()) {
+        raceTimer = setTimeout(() => {
+          if (!settled) startBellSync(1000);
+        }, 250);
+      }
+
+      directPromise.then(async (directRes) => {
+        if (settled || directRes) return;
+        const bellRes = await Bell.triggerSilentBellSync({ force: forceBell, waitMs: 2500 }).catch(() => null);
+        if (settled) return;
+        if (bellRes && Array.isArray(bellRes.notifications) && bellRes.notifications.length > 0) {
+          lastFreshNotifAt = Date.now();
+          finish(bellRes);
+          return;
+        }
+        if (lastCapturedNotifData) {
+          const cached = P.extractNotificationsFromData(lastCapturedNotifData, new Set());
+          if (cached.length > 0) {
+            finish({ notifications: cached, nextCtoken: P.extractNextContinuation(lastCapturedNotifData)?.token || null });
+            return;
+          }
+        }
+        const domItems = P.extractNotificationsFromDom(new Set());
+        if (domItems.length > 0) {
+          finish({ notifications: domItems, nextCtoken: null });
+          return;
+        }
+        if (directErr) {
+          settled = true;
+          if (raceTimer) clearTimeout(raceTimer);
+          reject(directErr);
+          return;
+        }
+        finish({ notifications: [], nextCtoken: null });
+      });
+    });
   }
 
   async function handleGetNotifications({ ctoken = null, refresh = false } = {}) {
@@ -366,34 +452,72 @@
       prefetchState.notifications = null;
     }
 
-    return fetchNotificationsFirstPage();
+    return fetchNotificationsFirstPage({ allowBellFallback: true, forceBell: refresh });
+  }
+
+  function handleInterceptedNotifJson(json, isContinuationReq) {
+    const items = P.extractNotificationsFromData(json, new Set());
+    if (items.length === 0) return;
+    const next = P.extractNextContinuation(json);
+    const isFreshTop = !isContinuationReq || Boolean(Bell && Bell.isExpectingFreshBellResponse());
+    if (isFreshTop) {
+      lastCapturedNotifData = json;
+      lastFreshNotifAt = Date.now();
+    }
+    if (Bell) Bell.notifyNetworkNotifications(items, next?.token || null);
+    pushNotificationsToIsolated(items, next?.token || null, isFreshTop ? 'prepend' : 'append');
   }
 
   window.fetch = function (...args) {
+    const reqUrl = typeof args[0] === 'string' ? args[0] : args[0]?.url || '';
+    const isNotifReq = reqUrl.includes('/youtubei/v1/notification/get_notification_menu');
+    let isContinuationReq = false;
+
+    if (isNotifReq) {
+      if (Bell) Bell.notifyNetworkRequestStarted();
+      try {
+        const rawBody = typeof args[1]?.body === 'string' ? args[1].body : '';
+        if (rawBody && /"(?:ctoken|continuation)"\s*:/.test(rawBody)) {
+          isContinuationReq = true;
+        }
+      } catch (_) {}
+    }
+
     const promise = nativeFetch(...args);
-    try {
-      const reqUrl = typeof args[0] === 'string' ? args[0] : args[0]?.url || '';
-      if (reqUrl.includes('/youtubei/v1/notification/get_notification_menu')) {
-        promise
-          .then((res) => {
-            if (!res || !res.ok) return;
-            res
-              .clone()
-              .json()
-              .then((json) => {
-                const items = P.extractNotificationsFromData(json, new Set());
-                if (items.length > 0) {
-                  lastCapturedNotifData = json;
-                  const next = P.extractNextContinuation(json);
-                  pushNotificationsToIsolated(items, next?.token || null);
-                }
-              })
-              .catch(() => {});
-          })
-          .catch(() => {});
-      }
-    } catch (_) {}
+    if (isNotifReq) {
+      promise
+        .then((res) => {
+          if (!res || !res.ok) return;
+          res
+            .clone()
+            .json()
+            .then((json) => handleInterceptedNotifJson(json, isContinuationReq))
+            .catch(() => {});
+        })
+        .catch(() => {});
+    }
     return promise;
+  };
+
+  const nativeXhrOpen = XMLHttpRequest.prototype.open;
+  const nativeXhrSend = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.open = function (method, url, ...rest) {
+    this.__qlNotifUrl = typeof url === 'string' && url.includes('/youtubei/v1/notification/get_notification_menu');
+    return nativeXhrOpen.call(this, method, url, ...rest);
+  };
+  XMLHttpRequest.prototype.send = function (body) {
+    if (this.__qlNotifUrl) {
+      if (Bell) Bell.notifyNetworkRequestStarted();
+      const isCont = typeof body === 'string' && /"(?:ctoken|continuation)"\s*:/.test(body);
+      this.addEventListener('load', () => {
+        try {
+          if (this.status >= 200 && this.status < 300 && this.responseText) {
+            handleInterceptedNotifJson(JSON.parse(this.responseText), isCont);
+          }
+        } catch (_) {}
+      });
+    }
+    return nativeXhrSend.call(this, body);
   };
 
   async function handleGetPlaylistDetails({ playlistIds = [] } = {}) {
@@ -597,29 +721,63 @@
     }
   });
 
-  // Eagerly kick off home data requests as soon as ytcfg becomes ready
-  if (window.location.pathname === '/' || window.location.pathname === '') {
-    waitForYtcfg(8000).then((cfg) => {
+  function startHomePrefetch(includePlaylists = true) {
+    const startedAt = Date.now();
+    prefetchState.ts = startedAt;
+
+    waitForYtcfg(6000).then((cfg) => {
       if (!cfg || cfg.get('LOGGED_IN') === false) return;
-      prefetchState.ts = Date.now();
-      prefetchState.notifications = fetchNotificationsFirstPage().then((res) => {
+
+      prefetchState.notifications = fetchNotificationsFirstPage({
+        allowBellFallback: true,
+        forceBell: false
+      }).then((res) => {
         if (!res || !Array.isArray(res.notifications) || res.notifications.length === 0) {
           prefetchState.notifications = null;
+        } else {
+          pushNotificationsToIsolated(res.notifications, res.nextCtoken, 'prepend');
         }
         return res;
       });
       prefetchState.notifications.catch(() => {
         prefetchState.notifications = null;
       });
-      prefetchState.playlists = fetchPlaylistsFresh().then((res) => {
-        if (!res || !Array.isArray(res.playlists) || res.playlists.length === 0) {
+
+      if (includePlaylists) {
+        prefetchState.playlists = fetchPlaylistsFresh().then((res) => {
+          if (!res || !Array.isArray(res.playlists) || res.playlists.length === 0) {
+            prefetchState.playlists = null;
+          }
+          return res;
+        });
+        prefetchState.playlists.catch(() => {
           prefetchState.playlists = null;
-        }
-        return res;
-      });
-      prefetchState.playlists.catch(() => {
-        prefetchState.playlists = null;
-      });
+        });
+      }
     });
+
+    if (Bell) {
+      Bell.waitForBellButton(4500).then((btn) => {
+        if (!btn || !isHomePath() || lastFreshNotifAt >= startedAt) return;
+        setTimeout(() => {
+          if (!isHomePath() || lastFreshNotifAt >= startedAt) return;
+          Bell.triggerSilentBellSync({ force: false, waitMs: 500 }).catch(() => {});
+        }, 120);
+      });
+    }
   }
+
+  if (isHomePath()) {
+    startHomePrefetch(true);
+  }
+
+  window.addEventListener('yt-navigate-start', (event) => {
+    const destUrl = event?.detail?.url || '';
+    const goingHome =
+      destUrl === '/' ||
+      /^https:\/\/www\.youtube\.com\/(?:\?.*|#.*)?$/.test(destUrl);
+    if (goingHome && Date.now() - lastFreshNotifAt > 12000) {
+      startHomePrefetch(false);
+    }
+  });
 })();

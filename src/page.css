@@ -10,3 +10,22 @@ html.ql-home-active ytd-masthead #background.ytd-masthead {
   background-color: var(--yt-spec-base-background) !important;
   opacity: 1 !important;
 }
+
+html.ql-silent-notif-sync ytd-popup-container tp-yt-iron-dropdown,
+html.ql-silent-notif-sync ytd-popup-container ytd-multi-page-menu-renderer,
+html.ql-silent-notif-sync ytd-notification-topbar-button-renderer tp-yt-paper-tooltip,
+html.ql-silent-notif-sync ytd-notification-topbar-button-renderer yt-interaction,
+html.ql-silent-notif-sync ytd-notification-topbar-button-renderer tp-yt-paper-ripple {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transition: none !important;
+  animation: none !important;
+}
+
+html.ql-silent-notif-sync ytd-notification-topbar-button-renderer button:focus,
+html.ql-silent-notif-sync ytd-notification-topbar-button-renderer button:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}

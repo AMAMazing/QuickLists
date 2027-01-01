@@ -7,9 +7,10 @@
 
   const HOST_ID = 'quicklists-root';
   const BRIDGE_CHANNEL = 'QUICKLISTS_BRIDGE_V1';
-  const FAST_RETRY_DELAYS_MS = [350, 700, 1200, 2000, 3000];
+  const FAST_RETRY_DELAYS_MS = [150, 350, 750, 1400, 2500];
   const SLOW_RETRY_DELAY_MS = 5000;
   const MAX_TOTAL_RETRY_ATTEMPTS = 24;
+  const SILENT_REFRESH_COOLDOWN_MS = 12000;
 
   const state = {
     enabled: true,
@@ -52,8 +53,11 @@
   let notifRetryTimer = null;
   let notifRetryAttempt = 0;
   let notifRetryInFlight = false;
+  let notifSilentRefreshInFlight = false;
   let notifAuthBlocked = false;
   let initialFetchStarted = false;
+  let hasFreshNotifsThisSession = false;
+  let lastNotifSyncAt = 0;
 
   function isHomePage() {
     const p = window.location.pathname;
@@ -103,9 +107,7 @@
       notifRetryTimer = null;
     }
     if (resetAttempts) notifRetryAttempt = 0;
-    if (state.notifRetrying) {
-      state.notifRetrying = false;
-    }
+    if (state.notifRetrying) state.notifRetrying = false;
   }
 
   function scheduleNotifRetry(immediate = false) {
@@ -126,7 +128,7 @@
 
     const inFastPhase = notifRetryAttempt < FAST_RETRY_DELAYS_MS.length;
     const delay = immediate
-      ? 100
+      ? 60
       : inFastPhase
       ? FAST_RETRY_DELAYS_MS[notifRetryAttempt]
       : SLOW_RETRY_DELAY_MS;
@@ -161,21 +163,7 @@
       const res = await API.getNotifications(null, true);
       const items = Array.isArray(res?.notifications) ? res.notifications : [];
       if (items.length > 0) {
-        stopNotifRetry(true);
-        state.notifications = items;
-        state.nextCtoken = res.nextCtoken || null;
-        state.notificationsLoaded = true;
-        state.notifError = null;
-        renderApp();
-        scheduleCacheSave();
-        if (state.hasLargeFavorite && state.favoriteIds.length > 0) {
-          verifyMembershipForVideos(items.map((n) => n.videoId))
-            .then(() => {
-              renderApp();
-              scheduleCacheSave();
-            })
-            .catch(() => {});
-        }
+        await mergeIncomingNotifications(items, res.nextCtoken || null, 'prepend');
         return;
       }
       state.notificationsLoaded = true;
@@ -199,6 +187,27 @@
         renderApp();
       }
       scheduleNotifRetry(false);
+    }
+  }
+
+  async function refreshNotificationsSilently(usePrefetch = true) {
+    if (notifSilentRefreshInFlight || loadPromise || notifAuthBlocked) return;
+    if (!state.enabled || !isHomePage() || document.hidden) return;
+    if (Date.now() - lastNotifSyncAt < SILENT_REFRESH_COOLDOWN_MS) return;
+
+    notifSilentRefreshInFlight = true;
+    try {
+      const res = await API.getNotifications(null, !usePrefetch);
+      const items = Array.isArray(res?.notifications) ? res.notifications : [];
+      if (items.length > 0) {
+        await mergeIncomingNotifications(items, res.nextCtoken || null, 'prepend');
+      }
+    } catch (err) {
+      if (err?.code === 'NOT_LOGGED_IN' || err?.code === 'AUTH_ERROR') {
+        notifAuthBlocked = true;
+      }
+    } finally {
+      notifSilentRefreshInFlight = false;
     }
   }
 
@@ -226,7 +235,7 @@
         mountRetryTimer = setTimeout(() => {
           mountRetryTimer = null;
           syncRouteState();
-        }, 60);
+        }, 50);
       }
       return false;
     }
@@ -391,7 +400,20 @@
     showToast('Restored hidden videos');
   }
 
-  async function mergeIncomingNotifications(items, nextCtoken) {
+  function notificationsDiffer(prevList, nextList) {
+    if (prevList.length !== nextList.length) return true;
+    for (let i = 0; i < nextList.length; i++) {
+      const a = prevList[i];
+      const b = nextList[i];
+      if (!a || !b) return true;
+      if (a.videoId !== b.videoId || a.isUnread !== b.isUnread || a.sentTimeText !== b.sentTimeText || a.title !== b.title) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  async function mergeIncomingNotifications(items, nextCtoken, mode = 'append') {
     if (!Array.isArray(items) || items.length === 0) {
       if (nextCtoken && !state.nextCtoken) {
         state.nextCtoken = nextCtoken;
@@ -400,29 +422,68 @@
       return;
     }
 
-    const existingIds = new Set(state.notifications.map((n) => n.videoId));
-    const added = [];
-    for (const item of items) {
-      if (item && item.videoId && !existingIds.has(item.videoId)) {
-        existingIds.add(item.videoId);
-        state.notifications.push(item);
-        added.push(item.videoId);
+    const prevNotifications = state.notifications;
+    const prevIds = new Set(prevNotifications.map((n) => n.videoId));
+    let added = [];
+    let changed = false;
+
+    if (mode === 'prepend') {
+      const freshList = [];
+      const freshIds = new Set();
+      for (const item of items) {
+        if (item && item.videoId && !freshIds.has(item.videoId)) {
+          freshIds.add(item.videoId);
+          freshList.push(item);
+          if (!prevIds.has(item.videoId)) added.push(item.videoId);
+        }
+      }
+
+      if (freshList.length > 0) {
+        const nextList = !hasFreshNotifsThisSession
+          ? freshList
+          : [...freshList, ...prevNotifications.filter((n) => n && n.videoId && !freshIds.has(n.videoId))].slice(0, 150);
+
+        changed = notificationsDiffer(prevNotifications, nextList) || !state.notificationsLoaded || Boolean(state.notifError);
+        state.notifications = nextList;
+        if (!hasFreshNotifsThisSession) {
+          state.nextCtoken = nextCtoken || null;
+          added = freshList.map((n) => n.videoId);
+        } else if (nextCtoken && (!state.nextCtoken || nextList.length === freshList.length)) {
+          state.nextCtoken = nextCtoken;
+        }
+        hasFreshNotifsThisSession = true;
+        lastNotifSyncAt = Date.now();
+      }
+    } else {
+      for (const item of items) {
+        if (item && item.videoId && !prevIds.has(item.videoId)) {
+          prevIds.add(item.videoId);
+          state.notifications.push(item);
+          added.push(item.videoId);
+          changed = true;
+        }
+      }
+      if (nextCtoken && nextCtoken !== state.nextCtoken) {
+        state.nextCtoken = nextCtoken;
+        changed = true;
       }
     }
-    if (nextCtoken) state.nextCtoken = nextCtoken;
+
     if (state.notifications.length > 0) {
       stopNotifRetry(true);
-    }
-    if (added.length > 0) {
       state.notificationsLoaded = true;
       state.notifError = null;
+    }
+
+    if (changed) {
       renderApp();
       scheduleCacheSave();
-      if (state.hasLargeFavorite) {
-        await verifyMembershipForVideos(added);
-        renderApp();
-        scheduleCacheSave();
-      }
+    }
+
+    if (added.length > 0 && state.hasLargeFavorite && state.favoriteIds.length > 0) {
+      await verifyMembershipForVideos(added);
+      renderApp();
+      scheduleCacheSave();
     }
   }
 
@@ -434,7 +495,7 @@
     try {
       const res = await API.getNotifications(state.nextCtoken, true);
       state.nextCtoken = res.nextCtoken || null;
-      await mergeIncomingNotifications(res.notifications || [], res.nextCtoken || null);
+      await mergeIncomingNotifications(res.notifications || [], res.nextCtoken || null, 'append');
     } catch (err) {
       showToast(err?.message || 'Could not load older notifications', true);
     } finally {
@@ -474,22 +535,17 @@
       state.error = null;
       state.notifError = null;
       if (isRefresh) {
+        hasFreshNotifsThisSession = false;
         state.hasLargeFavorite = false;
         state.checkedMembershipVideos.clear();
       }
       renderApp();
 
       const notifTask = API.getNotifications(null, isRefresh)
-        .then((notifRes) => {
+        .then(async (notifRes) => {
           const incoming = Array.isArray(notifRes?.notifications) ? notifRes.notifications : [];
           if (incoming.length > 0) {
-            stopNotifRetry(true);
-            state.notifications = incoming;
-            state.nextCtoken = notifRes.nextCtoken || null;
-            state.notificationsLoaded = true;
-            state.notifError = null;
-            renderApp();
-            scheduleCacheSave();
+            await mergeIncomingNotifications(incoming, notifRes.nextCtoken || null, 'prepend');
           } else {
             state.notificationsLoaded = true;
             if (state.notifications.length === 0) {
@@ -704,7 +760,11 @@
     } else if (state.enabled && state.notifications.length === 0 && !loadPromise) {
       notifRetryAttempt = 0;
       scheduleNotifRetry(true);
-    } else if (state.enabled && state.playlistsLoaded && window.location.hash === '#quicklists-manage') {
+    } else if (state.enabled && !loadPromise) {
+      refreshNotificationsSilently(true);
+    }
+
+    if (state.enabled && state.playlistsLoaded && window.location.hash === '#quicklists-manage') {
       history.replaceState(null, '', window.location.pathname + window.location.search);
       openFavoritesModal();
     }
@@ -715,13 +775,18 @@
     const msg = event.data;
     if (!msg || msg.channel !== BRIDGE_CHANNEL || msg.direction !== 'TO_ISOLATED') return;
     if (msg.event === 'NOTIFICATIONS_PUSH' && msg.data) {
-      mergeIncomingNotifications(msg.data.notifications || [], msg.data.nextCtoken || null);
+      mergeIncomingNotifications(
+        msg.data.notifications || [],
+        msg.data.nextCtoken || null,
+        msg.data.mode || 'prepend'
+      );
     }
   });
 
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && state.enabled && isHomePage() && state.notifications.length === 0 && !loadPromise) {
-      scheduleNotifRetry(true);
+    if (!document.hidden && state.enabled && isHomePage() && !loadPromise) {
+      if (state.notifications.length === 0) scheduleNotifRetry(true);
+      else if (initialFetchStarted) refreshNotificationsSilently(false);
     }
   });
 

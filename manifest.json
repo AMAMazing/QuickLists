@@ -26,7 +26,7 @@
   "content_scripts": [
     {
       "matches": ["https://www.youtube.com/*"],
-      "js": ["src/bridge-parsers.js", "src/bridge.js"],
+      "js": ["src/bridge-parsers.js", "src/bridge-bell.js", "src/bridge.js"],
       "world": "MAIN",
       "run_at": "document_start"
     },
